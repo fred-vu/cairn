@@ -2,6 +2,16 @@
 import { Turbo } from "@hotwired/turbo-rails"
 import "confirm"
 import "controllers"
+import { showSaveError } from "controllers/save_error"
+
+// A failed fetch has no server response to render. Listen on the document
+// so this also covers forms inside frames that submit to the whole page.
+document.addEventListener("turbo:fetch-request-error", (event) => {
+  const form = event.target
+  if (!form.matches?.("form") || form.method === "get") return
+
+  showSaveError(form, "Could not save. Check your connection and try again.")
+})
 
 // The live refresh this page's own save caused. Turbo skips it, but only
 // after its debounce, which keeps the last refresh of several close together:

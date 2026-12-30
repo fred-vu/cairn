@@ -578,6 +578,40 @@ class CardDependenciesTest < ApplicationSystemTestCase
     within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
   end
 
+  test "a failed step save on the full page keeps the draft and allows a retry" do
+    sign_in @pat
+    visit project_card_path(@project, @doors)
+    fail_next_save
+    fill_in "New step", with: "Fit a handle"
+    find("#new_step_title").send_keys(:enter)
+    assert_selector ".site-header [role=alert]", text: "Could not save. Check your connection and try again."
+    assert_field "new_step_title", with: "Fit a handle"
+    assert_button "Add step", disabled: false
+    assert_not @doors.steps.exists?(title: "Fit a handle")
+    browser_console_log # Turbo logs the deliberately rejected fetch.
+
+    find("#new_step_title").send_keys(:enter)
+    assert_selector ".step__title", text: "Fit a handle", count: 1
+    assert_no_selector "[data-save-error]"
+  end
+
+  test "a failed move to trash shows an alert outside the drawer menu" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      assert_selector "h1", text: "Hang the doors"
+      open_menu
+      fail_next_save
+      accept_question("Move this card to trash? It can be restored for 30 days.") { click_on "Move to trash" }
+      assert_selector "[role=alert]", text: "Could not save. Check your connection and try again.", count: 1
+      assert_no_selector "details [data-save-error]", visible: :all
+    end
+    assert_not @doors.reload.trashed?
+    assert_no_selector ".site-header [data-save-error]"
+    browser_console_log
+  end
+
   test "a step draft keeps its original card even if a morph changes the form action" do
     sign_in @pat
     visit project_board_path(@project, @board)
@@ -791,6 +825,17 @@ class CardDependenciesTest < ApplicationSystemTestCase
   end
 
   private
+    def fail_next_save
+      page.execute_script(<<~JS)
+        const send = window.fetch
+        window.fetch = (input, options) => {
+          if (!/post|patch|delete/i.test(options?.method)) return send(input, options)
+          window.fetch = send
+          return Promise.reject(new TypeError("Failed to fetch"))
+        }
+      JS
+    end
+
     def start_card_during_failed_back
       open_drawer_with_slow_saves
       find("#new_step_title").send_keys("Half a step")

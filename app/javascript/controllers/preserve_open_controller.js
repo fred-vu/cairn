@@ -15,6 +15,15 @@ export default class extends Controller {
       if (details) this.submittingDetails.add(details)
     }
 
+    // A failed request leaves an unsaved draft. Protect it from the next
+    // live refresh just as if the person had not pressed Save yet.
+    this.onRequestError = (event) => {
+      const form = event.target
+      if (!form.matches?.("form")) return
+      this.submittingForms.delete(form)
+      this.submittingDetails.delete(form.closest("details"))
+    }
+
     this.onBeforeMorphAttribute = (event) => {
       const target = event.target
       if (target.tagName === "DETAILS" && event.detail.attributeName === "open" && target.open) {
@@ -54,6 +63,7 @@ export default class extends Controller {
     }
 
     document.addEventListener("turbo:submit-start", this.onSubmitStart)
+    document.addEventListener("turbo:fetch-request-error", this.onRequestError)
     document.addEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute)
     document.addEventListener("turbo:before-morph-element", this.onBeforeMorphElement)
     document.addEventListener("turbo:morph", this.onMorph)
@@ -61,6 +71,7 @@ export default class extends Controller {
 
   disconnect() {
     document.removeEventListener("turbo:submit-start", this.onSubmitStart)
+    document.removeEventListener("turbo:fetch-request-error", this.onRequestError)
     document.removeEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute)
     document.removeEventListener("turbo:before-morph-element", this.onBeforeMorphElement)
     document.removeEventListener("turbo:morph", this.onMorph)

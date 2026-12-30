@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
+import { showSaveError } from "controllers/save_error"
 
 // Slide-over quick-peek drawer for board cards backed by <turbo-frame id="card_drawer">.
 // Manages dialog semantics, focus move/restore, loading placeholder, and ?card=:id URL sync.
@@ -57,15 +58,15 @@ export default class extends Controller {
       const form = event.target
       if (!form.matches("form") || form.method === "get" || this.leavesPage(form)) return
       const response = event.detail.fetchResponse
-      if (response?.succeeded) {
+      if (response.succeeded) {
         // A late save must not replace another draft, even if the drawer
         // has already returned. The next board refresh morphs the card.
         if (this.savingDuringBack.has(form)) event.preventDefault()
         return
       }
 
-      if (response) event.preventDefault()
-      this.showSaveError(form, response)
+      event.preventDefault()
+      this.showResponseError(form, response.response)
     }
     this.onSubmitStart = (event) => {
       const submission = event.detail.formSubmission
@@ -235,7 +236,6 @@ export default class extends Controller {
   // permanent, out while it puts another page of the board in.
   frameTargetConnected(frame) {
     frame.addEventListener("turbo:before-fetch-response", this.onResponse)
-    frame.addEventListener("turbo:fetch-request-error", this.onResponse)
     frame.addEventListener("turbo:frame-load", this.onFrameLoad)
     frame.addEventListener("turbo:submit-start", this.onSubmitStart)
     const cardId = new URLSearchParams(window.location.search).get("card")
@@ -249,7 +249,6 @@ export default class extends Controller {
 
   frameTargetDisconnected(frame) {
     frame.removeEventListener("turbo:before-fetch-response", this.onResponse)
-    frame.removeEventListener("turbo:fetch-request-error", this.onResponse)
     frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
     frame.removeEventListener("turbo:submit-start", this.onSubmitStart)
   }
@@ -517,22 +516,12 @@ export default class extends Controller {
     }
   }
 
-  async showSaveError(form, result) {
-    const response = result?.response
-    let message = response ? "Could not save. Try again." : "Could not save. Check your connection and try again."
-    if (response?.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain")) {
+  async showResponseError(form, response) {
+    let message = "Could not save. Try again."
+    if (response.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain")) {
       message = await response.text().catch(() => message)
     }
-    if (!form.isConnected) return
-
-    form.querySelector("[data-save-error]")?.remove()
-    const alert = document.createElement("div")
-    alert.dataset.saveError = ""
-    alert.className = "form-errors"
-    alert.setAttribute("role", "alert")
-    alert.textContent = message
-    form.append(alert)
-    alert.scrollIntoView({ block: "nearest" })
+    showSaveError(form, message)
   }
 
   sayGone() {
