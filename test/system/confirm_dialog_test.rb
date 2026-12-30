@@ -223,13 +223,31 @@ class ConfirmDialogTest < ApplicationSystemTestCase
     assert_no_selector ".hill-chart__point--dragging"
   end
 
+  test "a click in the comment editor right after Cancel lets me type spaces" do
+    ask_to_trash
+    editor = ready_content(find(".comment-form lexxy-editor"))
+    editor.execute_script("Object.assign(this.style, { position: 'fixed', inset: '0', zIndex: 9999 })")
+    x, y = middle_of(editor)
+    cancel = find("#confirm-dialog button", text: "Cancel")
+    mouse_click(*middle_of(cancel))
+    mouse_click(x, y)
+    page.driver.browser.action.send_keys("a b c").perform
+    assert_no_selector "#confirm-dialog"
+    assert_selector ".comment-form .lexxy-editor__content", text: "a b c"
+    assert_not @card.reload.trashed?
+  end
+
   test "after an answer a field takes what is typed, but Enter does not send its form" do
     ask_to_trash
-    page.execute_script(%(document.body.insertAdjacentHTML("beforeend", `<form id="behind" action="/my/notes" method="post"><input id="typed"></form>`)))
+    page.execute_script(<<~JS)
+      document.body.insertAdjacentHTML("beforeend", `<form id="behind" action="/my/notes" method="post">
+        <input id="typed" style="position: fixed; top: 0; left: 0; z-index: 9999"></form>`)
+    JS
+    x, y = middle_of(find("#typed"))
     cancel = find("#confirm-dialog button", text: "Cancel")
     sent = record_sent do
       mouse_click(*middle_of(cancel))
-      page.execute_script("document.querySelector('#typed').focus()")
+      mouse_click(x, y)
       page.driver.browser.action.send_keys("a b c", :enter).perform
       assert_said_no
       sleep 0.5

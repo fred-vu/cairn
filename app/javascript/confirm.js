@@ -12,8 +12,8 @@ import { Turbo } from "@hotwired/turbo-rails"
 //
 // Each press does one thing. The second click of a double click lands where
 // the dialog has just opened, or on the page behind it, where it has just
-// closed. So the dialog takes no yes, and then the page no press, for this many
-// milliseconds.
+// closed. So the dialog takes no yes, and then the page takes only presses
+// in text fields, for this many milliseconds.
 const SETTLE = 500
 
 let answerNow = null // answers the question on the screen, if there is one
@@ -124,11 +124,13 @@ function askFor(form, submitter, question) {
 const shield = {
   until: -Infinity,
   swallowed: false, // the last press of a mouse or finger went down on the shield
+  field: null, // the field where a press through the shield began
   pointers: new Set(), // the pointers that did, until they are let go
   down: new Set(), // Enter and Space, while they are down in a question
   held: new Set(), // the same, when they do nothing until they are let go
 
   up() {
+    this.field = null
     this.held = new Set(this.down)
     this.extend()
   },
@@ -159,8 +161,11 @@ const shield = {
   // a drag going with nothing held down.
   goesDown(event) {
     if (!event.isTrusted) return // the page's own code, not a press
-    if (event.type === "pointerdown") this.swallowed = false
-    if (this.covers(event)) {
+    if (event.type === "pointerdown") {
+      this.swallowed = false
+      this.field = this.covers(event) ? event.target.closest?.(FIELDS) : null
+    }
+    if (this.covers(event) && !this.field) {
       this.swallowed = true
       this.extend()
     }
@@ -176,6 +181,7 @@ const shield = {
 
   // A click acts, so the end of a press from before the answer is no click.
   click(event) {
+    if (event.detail > 0 && this.field?.contains(event.target)) return
     if (event.isTrusted && (this.covers(event) || (event.detail > 0 && this.swallowed))) stop(event)
   },
 
@@ -211,7 +217,7 @@ const shield = {
   }
 }
 
-// Where Space is a letter. Anything else is taken for something it presses.
+// Where a press can place the cursor and Space is a letter.
 const FIELDS = [ "textarea", "input:not([type])", ".lexxy-editor__content[contenteditable=true]",
   ...[ "text", "search", "email", "url", "tel", "password" ].map((type) => `input[type=${type}]`) ].join()
 
