@@ -134,7 +134,7 @@ tar -tzf "$scratch/backup.tar.gz" | grep -q '^files/' || fail "the backup holds 
 tar -tzf "$scratch/backup.tar.gz" | grep -q '^vapid.json$' || fail "the backup does not hold the push keys"
 compose exec -T cairn bin/cairn backup /data/kept.tar.gz
 compose exec -T cairn test -s /data/kept.tar.gz || fail "a backup written in the volume is missing"
-compose exec -T cairn rm /data/vapid.json
+compose exec -T cairn rm /data/vapid-production.json
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH -H "X-CSRF-Token: $csrf" \
   --data-urlencode 'card[title]=Changed after the backup' "$card_url")"
 [ "$got" = "303" ] || fail "renaming the card gave $got"

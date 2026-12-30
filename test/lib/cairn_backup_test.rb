@@ -140,15 +140,32 @@ class CairnBackupTest < ActiveSupport::TestCase
     backup = File.join(@dir, "no-keys.tar.gz")
     _, err, status = cairn.(without_keys, "backup", backup)
     assert status.success?, err
-    File.write(File.join(with_keys, "vapid.json"), JSON.generate(public_key: "old", private_key: "old"))
+    legacy = File.join(with_keys, "vapid.json")
+    old = JSON.generate(public_key: "old", private_key: "old")
+    File.write(legacy, old)
     _, err, status = rails("runner", %(Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")), data: with_keys)
     assert status.success?, err
 
     _, err, status = cairn.(with_keys, "restore", backup, "--replace")
     assert status.success?, err
-    assert_not File.exist?(File.join(with_keys, "vapid.json")), "the old keys are not the restored install's"
+    assert_equal old, File.read(legacy), "other environments still use the old keys"
+    with_env("CAIRN_DATA" => with_keys) do
+      assert_not File.exist?(Cairn::Backup.keys_path), "the old keys are not the restored install's"
+      assert_equal legacy, Cairn::Vapid.path("production")
+    end
     safety = Dir[File.join(with_keys, "safety", "*.tar.gz")].sole
     assert_includes Gem::Package::TarReader.new(Zlib::GzipReader.open(safety)).map(&:full_name), "vapid.json"
+  end
+
+  test "restoring push keys changes only the target environment" do
+    data = marked("old")
+    marked("new")
+    other = File.join(data, "vapid-production.json")
+    File.write(other, "production")
+    _, err, status = cairn("restore", backup_of("new"), "--replace", data: data)
+    assert status.success?, err
+    assert_equal "new", File.read(File.join(data, "vapid-test.json"))
+    assert_equal "production", File.read(other)
   end
 
   test "a file that is not a backup is refused" do
@@ -926,8 +943,8 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal 1, status.exitstatus
     assert_match(/finished a restore/, err)
     assert_match(/a restore of the production environment stopped partway .*pending-1-production.* Start Cairn with RAILS_ENV=production/, err)
-    assert_equal [ [ "live" ], [ "live" ] ], state(data, env: "production").first.first(2)
-    assert_equal [ [ "new" ], [ "new" ] ], state(data).first.first(2)
+    assert_equal whole("live"), state(data, env: "production").first
+    assert_equal whole("new"), state(data).first
   end
 
   test "a damaged database an unfinished restore left does not stop another taking its place, nor bring ids back" do

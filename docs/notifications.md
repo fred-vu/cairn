@@ -17,9 +17,11 @@ serves it; it works on `localhost` too, for trying it on one computer.
 ## For whoever runs the install
 
 - **Push** works with no setup: Cairn makes its own VAPID keys the first time
-  they are needed and keeps them in the data folder as `vapid.json`. Back that
-  file up with the database; if it is lost, everyone has to turn push on again
-  on each device.
+  they are needed and keeps them in the data folder as `vapid-ENV.json`, for
+  example `vapid-production.json`. An older install keeps using `vapid.json`
+  until the environment has its own keys or is restored from a backup without
+  keys. Back up the data folder with the database. If the keys are lost,
+  everyone has to turn push on again on each device.
 - Set `CAIRN_URL` to the install's https address (for example
   `https://cairn.example.org`). Push services are told it as the contact for the
   install (Apple refuses `localhost`), and email links use it.

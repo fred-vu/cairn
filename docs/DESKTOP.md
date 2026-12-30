@@ -80,7 +80,7 @@ Local Workspace keeps all of its data in the platform app data directory for
 Inside that directory:
 
 - `data/` holds the SQLite databases (`production.sqlite3`, etc.), uploaded
-  attachments (`files/`), push keys (`vapid.json`), and nightly backups
+  attachments (`files/`), push keys (`vapid-production.json` or the older `vapid.json`), and nightly backups
   (`data/backups/`).
 - `local-port` stores the loopback port Local Workspace reuses across launches.
 - `secret_key_base` holds the local encryption and session secret (keep this

@@ -580,7 +580,7 @@ http. Kamal is not needed and not covered here.
 |---|---|
 | Databases (main, cache, queue, cable) | `/data/*.sqlite3` in the volume |
 | Stored files | `/data/files/production/` in the volume |
-| Push keys | `/data/vapid.json` in the volume, made on first use |
+| Push keys | `/data/vapid-production.json` in the volume, made on first use. Older installs may still use `/data/vapid.json`. |
 | Safety copies from restores | `/data/safety/` in the volume |
 | Settings and secrets | `~/cairn/.env` |
 | Backups | wherever you write them; `~/cairn-backups` above |

@@ -94,7 +94,7 @@ module Cairn
 
       # Where each of the three goes.
       def places(env)
-        { DATABASE => Data.path("#{env}.sqlite3"), FILES => Data.path(FILES, env), KEYS => Data.path(KEYS) }
+        { DATABASE => Data.path("#{env}.sqlite3"), FILES => Data.path(FILES, env), KEYS => Data.vapid_path(env) }
       end
 
       # Called once by whatever loads Cairn, before the database is opened:
@@ -455,6 +455,12 @@ module Cairn
       # The backup's push keys, or none when it held none: keys left from
       # before would not be the restored install's.
       def install_keys
+        # A keyless restore must forget the shared pair here, even when there
+        # was no environment file to move aside. Other environments still use it.
+        if @plan[KEYS].nil? && self.class.exists?(Data.path(KEYS))
+          FileUtils.touch(Data.no_legacy_vapid_path(@plan["env"]))
+          Disk.sync_folder(Data.root)
+        end
         return unless @staged.include?(KEYS)
 
         @plan[KEYS] ? move(@dir.join(KEYS), @places[KEYS]) : set_aside(KEYS)

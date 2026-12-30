@@ -16,7 +16,7 @@ blob = Upload.start(by: owner, filename: "plan.txt", byte_size: bytes.bytesize,
   checksum: OpenSSL::Digest::MD5.base64digest(bytes), content_type: "text/plain")
 blob.upload_without_unfurling(StringIO.new(bytes))
 card.comment(by: owner, body: %(<p>See the plan</p><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
-File.write(Cairn::Data.path("vapid.json"), JSON.generate(public_key: "before", private_key: "before"))
+File.write(Cairn::Vapid.path, JSON.generate(public_key: "before", private_key: "before"))
 # What posts to other apps, which a restore pauses (Link v1 SPEC §6.3).
 webhook, _secret = Webhook.add(project: project, by: owner, url: "https://hooks.example.com/cairn", events: [ "card.created" ])
 link = Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
@@ -32,7 +32,8 @@ writer.join
 card.update_column(:title, "Changed after the backup")
 Column.find(column_id).add_card(by: owner, title: "Added after the backup")
 blob.service.delete(blob.key)
-File.write(Cairn::Data.path("vapid.json"), JSON.generate(public_key: "after", private_key: "after"))
+File.write(Cairn::Vapid.path, JSON.generate(public_key: "after", private_key: "after"))
+raise "the replacement push keys were not read" unless Cairn::Vapid.public_key == "after"
 
 refused = begin
   Cairn::Restore.run(backup)
@@ -68,7 +69,7 @@ puts JSON.generate(
   written_during: Card.where("title LIKE 'Written during%'").count,
   file: restored_blob.download == bytes,
   file_on_card: card.reload.comments.first.body.body.attachables.include?(restored_blob),
-  keys: JSON.parse(File.read(Cairn::Data.path("vapid.json")))["public_key"],
+  keys: Cairn::Vapid.public_key,
   integrity: ActiveRecord::Base.connection.select_value("PRAGMA integrity_check"),
   search: Search.new(owner, "before backup").results.map { |r| r.record.title }
 )

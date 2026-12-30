@@ -66,7 +66,7 @@ module Cairn
     end
 
     def self.keys_path
-      Cairn::Data.path(KEYS)
+      Vapid.path
     end
 
     def self.backups_dir
@@ -218,7 +218,8 @@ module Cairn
           add_text(tar, MANIFEST, JSON.pretty_generate(manifest))
           add_file(tar, DATABASE, snapshot, 0o600)
           add_files(tar)
-          add_file(tar, KEYS, self.class.keys_path, 0o600) if File.exist?(self.class.keys_path)
+          keys = self.class.keys_path
+          add_file(tar, KEYS, keys, 0o600) if File.exist?(keys)
         end
         gzip.finish
         io.flush

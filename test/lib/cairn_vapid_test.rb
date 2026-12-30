@@ -6,7 +6,7 @@ class CairnVapidTest < ActiveSupport::TestCase
   test "keys are made once in the data folder and kept private" do
     Dir.mktmpdir do |dir|
       with_env("CAIRN_DATA" => dir) do
-        path = File.join(dir, "vapid.json")
+        path = File.join(dir, "vapid-test.json")
         assert_not File.exist?(path)
         key = Cairn::Vapid.public_key
         assert File.exist?(path)
@@ -29,11 +29,26 @@ class CairnVapidTest < ActiveSupport::TestCase
     end
   end
 
-  test "a damaged vapid.json is refused with a sentence, and left alone" do
+  test "each environment prefers its own pair and otherwise uses the old one" do
+    Dir.mktmpdir do |dir|
+      with_env("CAIRN_DATA" => dir) do
+        legacy = File.join(dir, "vapid.json")
+        File.write(legacy, JSON.generate(public_key: "old", private_key: "old"))
+        File.write(File.join(dir, "vapid-test.json"), JSON.generate(public_key: "test", private_key: "test"))
+        assert_equal "test", Cairn::Vapid.public_key
+        assert_equal "test", Cairn::Vapid.details[:private_key]
+        assert_equal legacy, Cairn::Vapid.path("production")
+        assert_equal File.join(dir, "vapid-development.json"), Cairn::Data.vapid_path("development")
+      end
+    end
+  end
+
+  test "a damaged key file is refused with a sentence, and left alone" do
     [ "{not json", "[1,2]", %({"public_key":1}), %({"public_key":"a"}) ].each do |content|
       Dir.mktmpdir do |dir|
         with_env("CAIRN_DATA" => dir) do
-          path = File.join(dir, "vapid.json")
+          path = File.join(dir, "vapid-test.json")
+          File.write(File.join(dir, "vapid.json"), JSON.generate(public_key: "old", private_key: "old"))
           File.write(path, content)
           error = assert_raises(Cairn::Vapid::Unreadable, content) { Cairn::Vapid.public_key }
           assert_equal "#{path} does not hold this install's push keys. Put back the one from your latest backup, " \
@@ -55,6 +70,6 @@ class CairnVapidTest < ActiveSupport::TestCase
 
   test "the keys are not in the repository" do
     tracked = `git -C #{Rails.root} ls-files`.split("\n")
-    assert_empty tracked.grep(/vapid\.json/)
+    assert_empty tracked.grep(/vapid(?:-[\w-]+)?\.json\z/)
   end
 end

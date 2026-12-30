@@ -313,7 +313,7 @@ module Cairn
 
       def put_back(dir)
         places = RestoreInstall.places(RestoreInstall.env)
-        unless places.values == [ Backup.database_path, Backup.files_root, Backup.keys_path ].map(&:to_s)
+        unless places.values == [ Backup.database_path, Backup.files_root, Data.vapid_path(Rails.env) ].map(&:to_s)
           raise Refused, "this Cairn keeps its database or files somewhere other than #{Cairn::Data.root} (is DATABASE_URL set?), so a restore cannot put them in place"
         end
         ActiveRecord::Base.connection_handler.clear_all_connections!(:all)

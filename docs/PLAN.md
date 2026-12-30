@@ -488,8 +488,9 @@ Cairn's side of the bargain:
   (VAPID); Cairn sends the request itself (`PushSubscription::Delivery`), so the
   answer decides: 2xx sent, 404 or 410 removes the subscription, 429 or 5xx
   is tried again (five attempts), anything else is logged and dropped.
-- **VAPID keys** (`Cairn::Vapid`) are made on first use as `vapid.json` in the
-  data folder, mode 0600, put in place by a hard link so two processes starting
+- **VAPID keys** (`Cairn::Vapid`) are made on first use as `vapid-ENV.json` in
+  the data folder, mode 0600. Older installs can still read `vapid.json`.
+  New keys are put in place by a hard link so two processes starting
   at once agree on one pair. They are never in the repository; losing them
   means every device has to turn push on again. The VAPID subject is
   `CAIRN_URL` when it is https, else `mailto:` the sender; Apple refuses a

@@ -15,5 +15,13 @@ module Cairn
     def self.path(*parts)
       root.join(*parts).to_s
     end
+
+    def self.vapid_path(env)
+      path("vapid-#{env}.json")
+    end
+
+    def self.no_legacy_vapid_path(env)
+      path("vapid-#{env}.no-legacy")
+    end
   end
 end
